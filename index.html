@@ -1,0 +1,242 @@
+<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ไพ่สีซ่า</title></head><body style="margin:0">
+<title>ไพ่สีซ่า</title>
+<meta name="claude:search" content="เกมไพ่จับคู่สีและตัวเลขแนวตั้งบนมือถือ เล่นกับเพื่อนผ่านรหัสห้องหรือส่งเครื่องต่อกันได้ 2 ถึง 8 คน มีไพ่ข้าม กลับทิศ จั่วสอง และเปลี่ยนสี">
+<meta name="claude:viewport-fit-sides" content="cover">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mitr:wght@500;600&family=Anuphan:wght@400;600&display=swap">
+<style>
+/* one portrait column: opponents, table, your hand */
+:root{color-scheme:dark;--bg:#222436;--panel:#2f3249;--ink:#f4f5fb;--mute:#a9adc6;--accent:#3d8bfd;--r:#d8344f;--y:#f2b51d;--g:#148a62;--b:#2767d6;--w:#1a0f0c;--card:#fff}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Anuphan,system-ui,sans-serif}
+main{max-width:460px;margin:0 auto;padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:14px}
+h1,h2{font-family:Mitr,system-ui,sans-serif;margin:0;text-wrap:balance}
+h1{font-size:40px}h2{font-size:22px}
+p{margin:0}.mute{color:var(--mute);font-size:14px}
+button,input{font:600 16px Anuphan,system-ui,sans-serif;border-radius:12px;border:0;padding:12px 16px}
+input{background:var(--card);color:var(--w);width:100%}
+button{background:var(--ink);color:var(--w);cursor:pointer}
+button.ghost{background:var(--panel);color:var(--ink)}
+button:disabled{opacity:.4}
+button:focus-visible,input:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.box{background:var(--panel);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>input{flex:1;min-width:0}
+.big{text-align:center;padding:40px 16px}
+.names{display:flex;flex-direction:column;gap:8px}summary{cursor:pointer;font:600 18px Mitr,system-ui,sans-serif}li{margin:6px 0}ol,ul{margin:8px 0;padding-left:20px}.hint{background:var(--ink);color:var(--w);border-radius:12px;padding:10px 14px;font-weight:600}
+.pick button{flex:1 1 40%;color:#fff;min-height:64px}
+body{min-height:100vh}
+h1{font-size:48px;text-align:center;padding-top:8px}h1+p{text-align:center}
+button{background:var(--accent);color:#fff}
+button.ghost{background:var(--panel);color:var(--ink);border:1px solid #4a4e6d}
+main.play{min-height:100vh;gap:10px}
+.foes{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+.foe{display:flex;flex-direction:column;align-items:center;flex:1 1 90px;max-width:200px;min-width:0;font-size:14px;gap:2px}
+.fan{display:flex;justify-content:center;height:40px}
+.fan i{width:28px;height:40px;flex:none;margin-left:-14px;border-radius:5px;border:2px solid #fff;background:radial-gradient(circle,var(--r) 0 7px,#43335a 8px)}
+.fan i:first-child{margin:0}
+.who{display:flex;align-items:center;gap:8px}
+.av{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--panel);font:600 20px Mitr,system-ui,sans-serif;border:3px solid transparent}
+.on .av{border-color:var(--accent);box-shadow:0 0 12px var(--accent)}
+.count{font:600 24px Mitr,system-ui,sans-serif;color:#fff0b0}
+.name{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mid{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;min-height:200px}
+.arrow{font-size:56px;line-height:1;color:#777c99;align-self:flex-start;margin-left:18%}
+.arrow+.table+.arrow{align-self:flex-end;margin:0 18% 0 0}
+.table{display:flex;gap:24px;align-items:center}
+.table .card{width:100px;height:148px}
+.card{width:72px;height:108px;flex:none;border-radius:10px;background:var(--c,var(--w));border:4px solid #fff;color:#fff;padding:0;position:relative;font:600 20px/1.1 Mitr,system-ui,sans-serif}
+.card.r{--c:var(--r)}.card.y{--c:var(--y)}.card.g{--c:var(--g)}.card.b{--c:var(--b)}.card.w{--c:var(--w)}
+.card .ix{position:absolute;top:3px;left:5px;display:flex;flex-direction:column;align-items:center}
+.card .ix small{font-size:11px}
+.card .face{position:absolute;right:7px;bottom:16px;width:62%;aspect-ratio:1;border-radius:50%;background:#fff;color:var(--c,var(--w));display:grid;place-items:center;font-size:24px}
+.table .card .face{font-size:36px;right:18px;bottom:36px}
+.card.back{background:#43335a;color:#fff;box-shadow:4px 4px 0 #8a8da8;font-size:22px}
+button.card:disabled{opacity:1;filter:brightness(.55)}
+button.card.back:disabled{filter:none}
+.table button.card:not(:disabled){box-shadow:0 0 0 5px var(--accent)}
+.hand{display:flex;overflow-x:auto;padding:14px 4px 6px;justify-content:safe center}
+.hand button.card:not(:disabled){transform:translateY(-10px)}
+.turn{align-self:center;background:var(--panel);border-radius:999px;padding:8px 22px;font-weight:600}
+.turn.mine{background:var(--accent);color:#fff}
+.center{text-align:center}
+</style>
+<main id="app"></main>
+<script>
+const COL={r:['แดง','●'],y:['เหลือง','▲'],g:['เขียว','■'],b:['น้ำเงิน','★']};
+const SYM={S:'⊘',R:'⇄',D:'+2',W:'◎',F:'+4'};
+const app=document.getElementById('app');
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const me=store.get('me')||Math.random().toString(36).slice(2,10);store.set('me',me);
+let mode=null,S=null,code='',msg='',shown=null,wild=null,said=false,busy=false;
+let myName=store.get('name')||'',local=store.get('local');
+
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function newDeck(){const d=[];let n=0;const add=c=>d.push(c+'.'+n++);
+ for(const c in COL){add(c+'0');for(let k=0;k<2;k++)for(const v of '123456789SRD')add(c+v)}
+ for(let k=0;k<4;k++){add('wW');add('wF')}return shuffle(d)}
+function deal(s){s.deck=newDeck();s.hands={};for(const p of s.players)s.hands[p.id]=s.deck.splice(0,7);
+ const i=s.deck.findIndex(c=>c[0]!=='w'&&/\d/.test(c[1]));s.pile=s.deck.splice(i,1);s.color=s.pile[0][0];
+ Object.assign(s,{phase:'play',turn:0,dir:1,drawn:null,uno:null,winner:null,log:'เริ่มเกม'});return s}
+function take(s,id,n){for(let i=0;i<n;i++){if(!s.deck.length){const top=s.pile.pop();s.deck=shuffle(s.pile);s.pile=[top]}if(s.deck.length)s.hands[id].push(s.deck.pop())}}
+const last=s=>s.pile[s.pile.length-1];
+const can=(s,c)=>c[0]==='w'||c[0]===s.color||(last(s)[0]!=='w'&&c[1]===last(s)[1]);
+const step=(s,n)=>{const l=s.players.length;s.turn=((s.turn+s.dir*n)%l+l)%l};
+const cur=s=>s.players[s.turn];
+
+function play(s,id,card,color,call){
+ if(s.phase!=='play'||cur(s).id!==id||!s.hands[id].includes(card)||!can(s,card)||(s.drawn&&s.drawn!==card))return false;
+ const name=cur(s).name;s.hands[id]=s.hands[id].filter(c=>c!==card);s.pile.push(card);
+ s.color=card[0]==='w'?color:card[0];s.drawn=null;s.uno=null;
+ const v=card[1];s.log=name+' ลง '+(SYM[v]||v)+' '+COL[s.color][0];
+ if(!s.hands[id].length){s.phase='over';s.winner=name;return true}
+ if(s.hands[id].length===1){if(call)s.log+=' และตะโกน "เหลือใบเดียว!"';else s.uno=id}
+ if(v==='R'){s.dir*=-1;step(s,s.players.length===2?2:1)}
+ else if(v==='S')step(s,2)
+ else if(v==='D'||v==='F'){step(s,1);take(s,cur(s).id,v==='D'?2:4);step(s,1)}
+ else step(s,1);
+ return true}
+function draw(s,id){if(s.phase!=='play'||cur(s).id!==id||s.drawn)return false;
+ s.uno=null;const before=s.hands[id].length;take(s,id,1);s.log=cur(s).name+' จั่วไพ่';
+ const c=s.hands[id][before];if(c&&can(s,c))s.drawn=c;else step(s,1);return true}
+function pass(s,id){if(cur(s).id!==id||!s.drawn)return false;s.drawn=null;step(s,1);return true}
+function caught(s){if(!s.uno)return false;const p=s.players.find(p=>p.id===s.uno);take(s,p.id,2);s.log='จับได้! '+p.name+' ลืมบอก จั่ว 2 ใบ';s.uno=null;return true}
+
+const online=!window.claude&&!!window.Peer;
+let peer=null,conn=null,conns={},isHost=false;
+let seen={},beat=null;
+const isOn=p=>p.id===me||Date.now()-(seen[p.id]||0)<10000;
+const bye=()=>{clearInterval(beat);seen={};if(peer)peer.destroy();peer=conn=null;conns={};isHost=false};
+function view(s,id){return {...s,deck:[],pile:s.pile&&[last(s)],drawn:s.turn!=null&&s.phase==='play'&&cur(s).id===id?s.drawn:null,hands:s.hands&&Object.fromEntries(Object.entries(s.hands).map(([k,h])=>[k,k===id?h:h.map(()=>null)]))}}
+function send(){for(const p of S.players)p.on=isOn(p);store.set('room',{code,S});for(const id in conns)if(conns[id].open)conns[id].send({s:view(S,id)});render()}
+function apply(id,m){if(!S||S.phase!=='play')return false;
+ if(m.a==='play')return play(S,id,m.card,Object.hasOwn(COL,m.color)?m.color:(String(m.card)[0]==='w'?'r':m.color),!!m.call);
+ if(m.a==='draw')return draw(S,id);if(m.a==='pass')return pass(S,id);
+ if(m.a==='caught')return S.uno!==id&&caught(S);return false}
+function host(c,saved){
+ bye();isHost=true;code=c;mode='online';msg='';S=null;render();
+ peer=new Peer('sisa-bar-'+c);
+ beat=setInterval(()=>{if(S&&S.players.some(p=>!!p.on!==isOn(p)))send()},3000);
+ peer.on('open',()=>{S=saved||{phase:'lobby',host:me,players:[{id:me,name:myName}]};send()});
+ peer.on('connection',k=>{let pid=null;
+  k.on('data',m=>{if(!S||!m)return;
+   if(pid)seen[pid]=Date.now();
+   if(m.t==='join'){const id=String(m.id);if(id===me)return;seen[id]=Date.now();
+    if(!S.players.some(p=>p.id===id)){
+     if(S.phase!=='lobby')return k.send({err:'ห้องนี้เริ่มเล่นแล้ว'});
+     if(S.players.length>=8)return k.send({err:'ห้องเต็มแล้ว'});
+     S.players.push({id,name:String(m.name).slice(0,14)})}
+    pid=id;conns[id]=k;send()}
+   else if(pid&&m.t==='act'&&apply(pid,m))send()})});
+ peer.on('disconnected',()=>{if(peer&&!peer.destroyed)peer.reconnect()});
+ peer.on('error',e=>{if(e.type==='unavailable-id'){leave();msg='รหัสนี้มีคนใช้อยู่ กดสร้างใหม่อีกครั้ง'}else msg='เชื่อมต่อมีปัญหา ลองใหม่อีกครั้ง';render()})}
+function join(c){
+ bye();code=c;mode='online';msg='';S=null;render();
+ const fail=t=>{msg=t;render()};
+ peer=new Peer();
+ peer.on('open',()=>{conn=peer.connect('sisa-bar-'+c,{reliable:true});
+  conn.on('open',()=>{conn.send({t:'join',id:me,name:myName});clearInterval(beat);beat=setInterval(()=>{if(conn&&conn.open)conn.send({t:'ping'})},3000)});
+  conn.on('data',m=>{if(m.err){leave();msg=m.err;return render()}S=m.s;msg='';said=false;wild=null;busy=false;render()});
+  conn.on('close',()=>fail('หลุดจากห้อง กด ออก แล้วเข้าห้องใหม่ด้วยรหัสเดิม'))});
+ peer.on('error',e=>fail(e.type==='peer-unavailable'?'ไม่พบห้องนี้ เช็กรหัส และให้เจ้าของห้องเปิดเกมค้างไว้':'เชื่อมต่อไม่ได้ ลองสลับ Wi-Fi กับเน็ตมือถือ'))}
+function enter(c){
+ if(!myName){msg='ใส่ชื่อก่อน';return render()}
+ if(c===null)return host(String(1000+Math.floor(Math.random()*9000)));
+ if(!/^\d{4}$/.test(c)){msg='รหัสห้องคือตัวเลข 4 หลัก';return render()}
+ join(c)}
+function act(m){
+ msg='';
+ if(mode==='local'){if(m.a==='play')play(S,cur(S).id,m.card,m.color,m.call);else LOCAL[m.a](S);store.set('local',S)}
+ else if(isHost){if(apply(me,m))send()}
+ else if(conn&&conn.open&&!busy){busy=true;conn.send({t:'act',...m})}
+ said=false;wild=null;render()}
+function redeal(){deal(S);shown=null;if(mode==='local'){store.set('local',S);render()}else send()}
+function leave(){bye();busy=false;mode=null;S=null;shown=null;msg='';said=false;wild=null;render()}
+
+const LOCAL={play:null,draw:s=>draw(s,cur(s).id),pass:s=>pass(s,cur(s).id),caught};
+function el(tag,attrs,...kids){const e=document.createElement(tag);for(const k in attrs||{}){if(k.startsWith('on'))e[k]=attrs[k];else if(attrs[k]!==false&&attrs[k]!=null)e.setAttribute(k,attrs[k]===true?'':attrs[k])}e.append(...kids.filter(k=>k!=null&&k!==false));return e}
+const btn=(t,f,a)=>el('button',{type:'button',onclick:f,...a},t);
+function cardEl(c,onclick,off){const k=c[0],v=c[1],sym=SYM[v]||v;
+ const face=[el('span',{class:'ix'},el('span',{},sym),el('small',{},k==='w'?'✦':COL[k][1])),el('span',{class:'face'},sym)];
+ const label=(k==='w'?'':COL[k][0]+' ')+({S:'ข้าม',R:'กลับทิศ',D:'จั่วสอง',W:'เปลี่ยนสี',F:'เปลี่ยนสี จั่วสี่'}[v]||v);
+ return onclick?el('button',{type:'button',class:'card '+k,onclick,disabled:off,'aria-label':label},...face):el('div',{class:'card '+k,role:'img','aria-label':label},...face)}
+let names=local?local.players.map(p=>p.name):['',''],helpOpen=false;
+function help(){const li=t=>el('li',{},t);
+ const d=el('details',{class:'box'},el('summary',{},'วิธีเล่น'),
+  el('ol',{},li('ทุกคนได้ไพ่ 7 ใบ ใครหมดมือก่อนชนะ'),li('ถึงตาคุณ แตะไพ่ที่มีกรอบเหลือง คือไพ่ที่สีหรือเลขตรงกับกองกลาง'),li('ไม่มีไพ่ลง ให้แตะ "จั่ว" ถ้าใบที่จั่วได้ลงได้ จะลงเลยหรือเก็บไว้ก็ได้'),li('ก่อนลงใบรองสุดท้าย กด "บอก เหลือใบเดียว!" ถ้าลืมแล้วโดนจับ ต้องจั่ว 2 ใบ')),
+  el('ul',{},li('⊘ ข้ามคนถัดไป'),li('⇄ กลับทิศ (เล่น 2 คนคือข้ามอีกฝ่าย)'),li('+2 คนถัดไปจั่ว 2 ใบ และเสียตา'),li('◎ เลือกสีใหม่'),li('+4 เลือกสีใหม่ คนถัดไปจั่ว 4 ใบ และเสียตา')));
+ d.open=helpOpen;d.ontoggle=()=>{helpOpen=d.open};return d}
+function hint(mine,hand){if(!mine)return 'รอเพื่อนเล่น';
+ if(S.drawn)return 'ใบที่จั่วมาลงได้ แตะเพื่อลง หรือกด "เก็บไว้ จบตา"';
+ if(!hand.some(c=>can(S,c)))return 'ไม่มีไพ่ที่ลงได้ แตะกองไพ่ "จั่ว"';
+ if(hand.length===2&&!said)return 'กด "บอก เหลือใบเดียว!" ก่อน แล้วค่อยลงไพ่';
+ return 'แตะไพ่ที่มีกรอบเหลืองเพื่อลง'}
+function home(){
+ const name=el('input',{id:'name',placeholder:'ชื่อของคุณ',maxlength:14,value:myName,'aria-label':'ชื่อของคุณ',oninput:e=>{myName=e.target.value.trim();store.set('name',myName)}});
+ const invite=(location.hash.match(/^#(\d{4})$/)||[])[1]||'';
+ const room=el('input',{id:'room',placeholder:'รหัสห้อง 4 หลัก',inputmode:'numeric',maxlength:4,value:invite,'aria-label':'รหัสห้อง'});
+ const saved=store.get('room');
+ const inputs=names.map((v,i)=>el('input',{id:'p'+i,placeholder:'ผู้เล่นคนที่ '+(i+1),maxlength:14,value:v,'aria-label':'ชื่อผู้เล่นคนที่ '+(i+1),oninput:e=>{names[i]=e.target.value}}));
+ const start=()=>{const n=names.map((x,i)=>x.trim()||'ผู้เล่น '+(i+1));
+  mode='local';msg='';shown=null;S=local=deal({players:n.map((name,i)=>({id:'p'+i,name}))});store.set('local',S);render()};
+ return [el('h1',{},'ไพ่สีซ่า'),el('p',{class:'mute'},'ลงไพ่ให้ตรงสีหรือตัวเลข หมดมือก่อนชนะ'),
+  el('section',{class:'box'},el('h2',{},'เล่นออนไลน์ คนละเครื่อง'),
+   !online&&el('p',{class:'mute'},'โหมดออนไลน์ใช้ได้เมื่อเอาไฟล์ index.html ไปขึ้นเว็บแล้วเปิดจากลิงก์นั้น'),
+   online&&name,
+   online&&invite&&btn('เข้าห้อง '+invite,()=>enter(invite)),
+   online&&!invite&&btn('สร้างห้องใหม่',()=>enter(null)),
+   online&&!invite&&el('div',{class:'row'},room,btn('เข้าห้อง',()=>enter(room.value.trim()),{class:'ghost'})),
+   online&&!invite&&saved&&saved.S&&saved.S.phase!=='lobby'&&btn('เปิดห้อง '+saved.code+' ต่อ',()=>host(saved.code,saved.S),{class:'ghost'}),
+   online&&el('ol',{},el('li',{},'คนแรกใส่ชื่อ กด "สร้างห้องใหม่"'),el('li',{},'กด "ส่งลิงก์ชวนเพื่อน" แล้วส่งในแชตกลุ่ม'),el('li',{},'เพื่อนเปิดลิงก์ ใส่ชื่อ กด "เข้าห้อง"'),el('li',{},'ครบคนแล้วกด "เริ่มแจกไพ่" เจ้าของห้องต้องเปิดจอเกมค้างไว้'))),
+  el('section',{class:'box'},el('h2',{},'เล่นเลย เครื่องเดียว'),el('p',{class:'mute'},'นั่งด้วยกัน ส่งเครื่องต่อกัน ไม่ใส่ชื่อก็เริ่มได้'),
+   el('div',{class:'names'},...inputs),
+   el('div',{class:'row'},names.length<8&&btn('+ เพิ่มเพื่อน',()=>{names.push('');render()},{class:'ghost'}),names.length>2&&btn('ลบคนสุดท้าย',()=>{names.pop();render()},{class:'ghost'})),
+   btn('เริ่มเล่น '+names.length+' คน',start),
+   local&&local.phase==='play'&&btn('เล่นเกมค้างต่อ',()=>{mode='local';S=local;shown=null;render()},{class:'ghost'})),
+  help()]}
+
+function game(){
+ const out=[];const exit=btn('ออก',leave,{class:'ghost'});
+ if(!S)return [el('p',{},'กำลังโหลดห้อง…'),exit];
+ if(S.phase==='lobby'){const host=S.host===me;
+  return [el('h2',{},'รหัสห้อง '+code),el('p',{class:'mute'},'บอกรหัสนี้ให้เพื่อน เข้าครบ 2 คนก็เริ่มได้'),
+   btn('ส่งลิงก์ชวนเพื่อน',e=>{const b=e.target,url=location.href.split('#')[0]+'#'+code;const no=()=>{b.textContent=url};
+    if(navigator.share)navigator.share({title:'ไพ่สีซ่า',url}).catch(()=>{});else if(navigator.clipboard)navigator.clipboard.writeText(url).then(()=>{b.textContent='คัดลอกลิงก์แล้ว'},no);else no()}),
+   el('p',{},'ออนอยู่ '+S.players.filter(p=>p.on).length+' คน'),
+   el('div',{class:'box'},...S.players.map(p=>el('p',{},(p.on?'🟢 ':'⚪ ')+p.name+(p.id===me?' (คุณ)':'')))),
+   help(),host?btn('เริ่มแจกไพ่',()=>{S.players=S.players.filter(isOn);if(S.players.length<2)return send();redeal()},{disabled:S.players.filter(p=>p.on).length<2}):el('p',{},'รอเจ้าของห้องเริ่มเกม'),exit]}
+ if(S.phase==='over'){return [el('div',{class:'box big'},el('h2',{},S.winner+' ชนะ!')),
+   (mode==='local'||S.host===me)?btn('เล่นอีกรอบ',redeal):el('p',{},'รอเจ้าของห้องเริ่มรอบใหม่'),exit]}
+ const pid=mode==='local'?cur(S).id:me;
+ if(mode==='local'&&shown!==pid)return [el('div',{class:'box big'},el('p',{class:'mute'},S.log),el('h2',{},'ส่งเครื่องให้ '+cur(S).name),btn('ดูไพ่ของฉัน',()=>{shown=pid;render()})),exit];
+ const mine=cur(S).id===pid,hand=[...(S.hands[pid]||[])].sort();
+ const at=S.players.findIndex(p=>p.id===pid),others=[...S.players.slice(at+1),...S.players.slice(0,at)];
+ out.push(el('div',{class:'foes'},...others.map(p=>{const n=S.hands[p.id].length;return el('div',{class:'foe'+(p.id===cur(S).id?' on':'')},
+  el('div',{class:'fan','aria-hidden':'true'},...Array.from({length:Math.min(n,6)},()=>el('i'))),el('div',{class:'name'},(mode==='online'?(p.on?'🟢 ':'⚪ '):'')+p.name),
+  el('div',{class:'who'},el('span',{class:'av'},Array.from(p.name)[0]||'?'),el('span',{class:'count','aria-label':n+' ใบ'},String(n))))})));
+ const arrow=()=>el('div',{class:'arrow','aria-label':S.dir===1?'ทิศตามเข็ม':'ทิศทวนเข็ม'},S.dir===1?'↻':'↺');
+ out.push(el('div',{class:'mid'},arrow(),el('div',{class:'table'},
+   el('button',{type:'button',class:'card back','aria-label':'จั่วไพ่',disabled:!mine||!!S.drawn,onclick:()=>act({a:'draw'})},'จั่ว'),cardEl(last(S))),arrow(),
+  el('p',{'aria-live':'polite'},'สี'+COL[S.color][0]+' '+COL[S.color][1]),el('p',{class:'mute center'},S.log),el('p',{class:'mute center'},hint(mine,hand))));
+ if(S.uno&&S.uno!==pid)out.push(btn('จับ! ลืมบอกเหลือใบเดียว',()=>act({a:'caught'})));
+ if(wild)out.push(el('div',{class:'box'},el('p',{},'เลือกสี'),el('div',{class:'row pick'},...Object.keys(COL).map(k=>btn(COL[k][1]+' '+COL[k][0],()=>{const c=wild,u=said;act({a:'play',card:c,color:k,call:u})},{style:'background:var(--'+k+')'+(k==='y'?';color:var(--w)':'')}))),btn('ยกเลิก',()=>{wild=null;render()},{class:'ghost'})));
+ const row=el('div',{class:'row'});
+ if(mine&&hand.length===2)row.append(btn(said?'✓ เหลือใบเดียว!':'บอก "เหลือใบเดียว!"',()=>{said=!said;render()}));
+ if(mine&&S.drawn)row.append(btn('เก็บไว้ จบตา',()=>act({a:'pass'}),{class:'ghost'}));
+ const fit=hand.length>1?Math.max(-44,Math.min(6,(Math.min(innerWidth,460)-44-hand.length*72)/(hand.length-1))):0;
+ out.push(row,el('div',{class:'hand'},...hand.map(c=>cardEl(c,()=>{if(c[0]==='w'){wild=c;return render()}const u=said;act({a:'play',card:c,color:null,call:u})},!mine||!can(S,c)||(!!S.drawn&&S.drawn!==c)))));
+ [...out[out.length-1].children].slice(1).forEach(c=>c.style.marginLeft=fit+'px');
+ out.push(el('div',{class:'turn'+(mine?' mine':'')},mine?(mode==='local'?'ตาของ '+cur(S).name:'ตาคุณ'):'ตาของ '+cur(S).name));
+ const foot=el('div',{class:'row'},exit);
+ if(mode==='online'&&isHost&&!mine)foot.append(btn('ข้ามคนที่หายไป',()=>{S.drawn=null;S.log='ข้ามตา '+cur(S).name;step(S,1);send()},{class:'ghost'}));
+ out.push(help(),foot);return out}
+
+function render(){
+ const a=document.activeElement,id=a&&a.tagName==='INPUT'?a.id:null,val=id?a.value:null;
+ app.className=mode&&S&&S.phase==='play'?'play':'';
+ app.replaceChildren(...(mode?game():home()).filter(Boolean));
+ if(msg)app.prepend(el('p',{class:'box',role:'alert'},msg));
+ if(id){const n=document.getElementById(id);if(n){n.value=val;n.focus()}}}
+render();
+</script>
+</body></html>
