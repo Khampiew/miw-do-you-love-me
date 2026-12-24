@@ -60,11 +60,17 @@ button.card.back:disabled{filter:none}
 .turn{align-self:center;background:var(--panel);border-radius:999px;padding:8px 22px;font-weight:600}
 .turn.mine{background:var(--accent);color:#fff}
 .center{text-align:center}
+.opt{text-align:left;font-size:14px;font-weight:400}
+.ghostcard{position:fixed;pointer-events:none;z-index:20;margin:0}
+.boom{position:fixed;left:0;right:0;top:35%;text-align:center;font:600 96px Mitr,system-ui,sans-serif;text-shadow:0 4px 20px #000;pointer-events:none;z-index:30}
+.flyer{position:fixed;transform-origin:0 0;pointer-events:none;z-index:40;box-shadow:0 14px 28px #0009}
+button.card.flyer:disabled{filter:none}
 </style>
 <main id="app"></main>
 <script>
 const COL={r:['แดง','●'],y:['เหลือง','▲'],g:['เขียว','■'],b:['น้ำเงิน','★']};
-const SYM={S:'⊘',R:'⇄',D:'+2',W:'◎',F:'+4'};
+const SYM={S:'⊘',R:'⇄',D:'+2',W:'◎',F:'+4',K:'💀',T:'+10',A:'💣',X:'🔀'};
+const EXTRA={K:['💀 หัวกะโหลก','ไพ่มีสี คนถัดไปไม่มีสีนั้นในมือ ต้องจั่ว 2 ใบ แล้วเล่นต่อได้'],T:['+10','เลือกสี คนถัดไปจั่ว 10 ใบ และเสียตา'],A:['💣 ระเบิดวง','เลือกสี ทุกคนยกเว้นคุณจั่วคนละ 1 ใบ'],X:['🔀 สลับมือ','เลือกสี แล้วสลับไพ่ทั้งมือกับคนถัดไป']};
 const app=document.getElementById('app');
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const me=store.get('me')||Math.random().toString(36).slice(2,10);store.set('me',me);
@@ -72,10 +78,13 @@ let mode=null,S=null,code='',msg='',shown=null,wild=null,said=false,busy=false;
 let myName=store.get('name')||'',local=store.get('local');
 
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-function newDeck(){const d=[];let n=0;const add=c=>d.push(c+'.'+n++);
+function newDeck(o={}){const d=[];let n=0;const add=c=>d.push(c+'.'+n++);
  for(const c in COL){add(c+'0');for(let k=0;k<2;k++)for(const v of '123456789SRD')add(c+v)}
- for(let k=0;k<4;k++){add('wW');add('wF')}return shuffle(d)}
-function deal(s){s.deck=newDeck();s.hands={};for(const p of s.players)s.hands[p.id]=s.deck.splice(0,7);
+ for(let k=0;k<4;k++){add('wW');add('wF');if(o.A)add('wA');if(o.X)add('wX')}
+ if(o.T){add('wT');add('wT')}
+ if(o.K)for(const c in COL){add(c+'K');add(c+'K')}
+ return shuffle(d)}
+function deal(s){s.deck=newDeck(s.opts);s.hands={};for(const p of s.players)s.hands[p.id]=s.deck.splice(0,7);
  const i=s.deck.findIndex(c=>c[0]!=='w'&&/\d/.test(c[1]));s.pile=s.deck.splice(i,1);s.color=s.pile[0][0];
  Object.assign(s,{phase:'play',turn:0,dir:1,drawn:null,uno:null,winner:null,log:'เริ่มเกม'});return s}
 function take(s,id,n){for(let i=0;i<n;i++){if(!s.deck.length){const top=s.pile.pop();s.deck=shuffle(s.pile);s.pile=[top]}if(s.deck.length)s.hands[id].push(s.deck.pop())}}
@@ -93,7 +102,10 @@ function play(s,id,card,color,call){
  if(s.hands[id].length===1){if(call)s.log+=' และตะโกน "เหลือใบเดียว!"';else s.uno=id}
  if(v==='R'){s.dir*=-1;step(s,s.players.length===2?2:1)}
  else if(v==='S')step(s,2)
- else if(v==='D'||v==='F'){step(s,1);take(s,cur(s).id,v==='D'?2:4);step(s,1)}
+ else if(v==='D'||v==='F'||v==='T'){step(s,1);const n={D:2,F:4,T:10}[v];take(s,cur(s).id,n);s.log+=' · '+cur(s).name+' จั่ว '+n+' และเสียตา';step(s,1)}
+ else if(v==='K'){step(s,1);const t=cur(s);if(s.hands[t.id].some(c=>c[0]===s.color))s.log+=' · '+t.name+' มีสีนี้ รอดไป';else{take(s,t.id,2);s.log+=' · '+t.name+' ไม่มีสีนี้ จั่ว 2'}}
+ else if(v==='A'){for(const p of s.players)if(p.id!==id)take(s,p.id,1);s.log+=' · คนอื่นจั่วคนละ 1';step(s,1)}
+ else if(v==='X'){step(s,1);const t=cur(s);[s.hands[id],s.hands[t.id]]=[s.hands[t.id],s.hands[id]];s.uno=null;s.log+=' · สลับมือกับ '+t.name}
  else step(s,1);
  return true}
 function draw(s,id){if(s.phase!=='play'||cur(s).id!==id||s.drawn)return false;
@@ -109,7 +121,9 @@ const isOn=p=>p.id===me||Date.now()-(seen[p.id]||0)<10000;
 const bye=()=>{clearInterval(beat);seen={};if(peer)peer.destroy();peer=conn=null;conns={};isHost=false};
 function view(s,id){return {...s,deck:[],pile:s.pile&&[last(s)],drawn:s.turn!=null&&s.phase==='play'&&cur(s).id===id?s.drawn:null,hands:s.hands&&Object.fromEntries(Object.entries(s.hands).map(([k,h])=>[k,k===id?h:h.map(()=>null)]))}}
 function send(){for(const p of S.players)p.on=isOn(p);store.set('room',{code,S});for(const id in conns)if(conns[id].open)conns[id].send({s:view(S,id)});render()}
-function apply(id,m){if(!S||S.phase!=='play')return false;
+function again(){const on=S.players.filter(isOn);if(on.length<2)return false;S.players=on;deal(S);return true}
+function apply(id,m){if(S&&S.phase==='over'&&m.a==='again')return again();
+ if(!S||S.phase!=='play')return false;
  if(m.a==='play')return play(S,id,m.card,Object.hasOwn(COL,m.color)?m.color:(String(m.card)[0]==='w'?'r':m.color),!!m.call);
  if(m.a==='draw')return draw(S,id);if(m.a==='pass')return pass(S,id);
  if(m.a==='caught')return S.uno!==id&&caught(S);return false}
@@ -117,13 +131,13 @@ function host(c,saved){
  bye();isHost=true;code=c;mode='online';msg='';S=null;render();
  peer=new Peer('sisa-bar-'+c);
  beat=setInterval(()=>{if(S&&S.players.some(p=>!!p.on!==isOn(p)))send()},3000);
- peer.on('open',()=>{S=saved||{phase:'lobby',host:me,players:[{id:me,name:myName}]};send()});
+ peer.on('open',()=>{S=saved||{opts,phase:'lobby',host:me,players:[{id:me,name:myName}]};send()});
  peer.on('connection',k=>{let pid=null;
   k.on('data',m=>{if(!S||!m)return;
    if(pid)seen[pid]=Date.now();
    if(m.t==='join'){const id=String(m.id);if(id===me)return;seen[id]=Date.now();
     if(!S.players.some(p=>p.id===id)){
-     if(S.phase!=='lobby')return k.send({err:'ห้องนี้เริ่มเล่นแล้ว'});
+     if(S.phase==='play')return k.send({err:'ห้องนี้เริ่มเล่นแล้ว'});
      if(S.players.length>=8)return k.send({err:'ห้องเต็มแล้ว'});
      S.players.push({id,name:String(m.name).slice(0,14)})}
     pid=id;conns[id]=k;send()}
@@ -137,7 +151,7 @@ function join(c){
  peer.on('open',()=>{conn=peer.connect('sisa-bar-'+c,{reliable:true});
   conn.on('open',()=>{conn.send({t:'join',id:me,name:myName});clearInterval(beat);beat=setInterval(()=>{if(conn&&conn.open)conn.send({t:'ping'})},3000)});
   conn.on('data',m=>{if(m.err){leave();msg=m.err;return render()}S=m.s;msg='';said=false;wild=null;busy=false;render()});
-  conn.on('close',()=>fail('หลุดจากห้อง กด ออก แล้วเข้าห้องใหม่ด้วยรหัสเดิม'))});
+  conn.on('close',()=>{fail('หลุดจากห้อง กำลังต่อใหม่…');const p=peer;setTimeout(()=>{if(peer===p&&mode==='online')join(c)},3000)})});
  peer.on('error',e=>fail(e.type==='peer-unavailable'?'ไม่พบห้องนี้ เช็กรหัส และให้เจ้าของห้องเปิดเกมค้างไว้':'เชื่อมต่อไม่ได้ ลองสลับ Wi-Fi กับเน็ตมือถือ'))}
 function enter(c){
  if(!myName){msg='ใส่ชื่อก่อน';return render()}
@@ -158,14 +172,17 @@ function el(tag,attrs,...kids){const e=document.createElement(tag);for(const k i
 const btn=(t,f,a)=>el('button',{type:'button',onclick:f,...a},t);
 function cardEl(c,onclick,off){const k=c[0],v=c[1],sym=SYM[v]||v;
  const face=[el('span',{class:'ix'},el('span',{},sym),el('small',{},k==='w'?'✦':COL[k][1])),el('span',{class:'face'},sym)];
- const label=(k==='w'?'':COL[k][0]+' ')+({S:'ข้าม',R:'กลับทิศ',D:'จั่วสอง',W:'เปลี่ยนสี',F:'เปลี่ยนสี จั่วสี่'}[v]||v);
- return onclick?el('button',{type:'button',class:'card '+k,onclick,disabled:off,'aria-label':label},...face):el('div',{class:'card '+k,role:'img','aria-label':label},...face)}
+ const label=(k==='w'?'':COL[k][0]+' ')+({S:'ข้าม',R:'กลับทิศ',D:'จั่วสอง',W:'เปลี่ยนสี',F:'เปลี่ยนสี จั่วสี่',K:'หัวกะโหลก',T:'จั่วสิบ',A:'ระเบิดวง',X:'สลับมือ'}[v]||v);
+ return onclick?el('button',{type:'button','data-c':c,class:'card '+k,onclick,disabled:off,'aria-label':label},...face):el('div',{class:'card '+k,role:'img','aria-label':label},...face)}
 let names=local?local.players.map(p=>p.name):['',''],helpOpen=false;
 function help(){const li=t=>el('li',{},t);
  const d=el('details',{class:'box'},el('summary',{},'วิธีเล่น'),
   el('ol',{},li('ทุกคนได้ไพ่ 7 ใบ ใครหมดมือก่อนชนะ'),li('ถึงตาคุณ แตะไพ่ที่มีกรอบเหลือง คือไพ่ที่สีหรือเลขตรงกับกองกลาง'),li('ไม่มีไพ่ลง ให้แตะ "จั่ว" ถ้าใบที่จั่วได้ลงได้ จะลงเลยหรือเก็บไว้ก็ได้'),li('ก่อนลงใบรองสุดท้าย กด "บอก เหลือใบเดียว!" ถ้าลืมแล้วโดนจับ ต้องจั่ว 2 ใบ')),
-  el('ul',{},li('⊘ ข้ามคนถัดไป'),li('⇄ กลับทิศ (เล่น 2 คนคือข้ามอีกฝ่าย)'),li('+2 คนถัดไปจั่ว 2 ใบ และเสียตา'),li('◎ เลือกสีใหม่'),li('+4 เลือกสีใหม่ คนถัดไปจั่ว 4 ใบ และเสียตา')));
+  el('ul',{},li('⊘ ข้ามคนถัดไป'),li('⇄ กลับทิศ (เล่น 2 คนคือข้ามอีกฝ่าย)'),li('+2 คนถัดไปจั่ว 2 ใบ และเสียตา'),li('◎ เลือกสีใหม่'),li('+4 เลือกสีใหม่ คนถัดไปจั่ว 4 ใบ และเสียตา'),...Object.values(EXTRA).map(x=>li(x[0]+' (ไพ่เสริม) '+x[1]))));
  d.open=helpOpen;d.ontoggle=()=>{helpOpen=d.open};return d}
+let opts=store.get('opts')||{};
+function extras(o,edit,change){return el('div',{class:'box'},el('h2',{},'ไพ่เสริม'),el('p',{class:'mute'},edit?'แตะเพื่อใส่หรือเอาออกจากกอง':'เจ้าของห้องเป็นคนเลือก'),
+ ...Object.keys(EXTRA).map(k=>btn((o[k]?'✓ ':'+ ')+EXTRA[k][0]+' : '+EXTRA[k][1],()=>change({...o,[k]:!o[k]}),{class:o[k]?'opt':'opt ghost',disabled:!edit,'aria-pressed':String(!!o[k])})))}
 function hint(mine,hand){if(!mine)return 'รอเพื่อนเล่น';
  if(S.drawn)return 'ใบที่จั่วมาลงได้ แตะเพื่อลง หรือกด "เก็บไว้ จบตา"';
  if(!hand.some(c=>can(S,c)))return 'ไม่มีไพ่ที่ลงได้ แตะกองไพ่ "จั่ว"';
@@ -178,7 +195,7 @@ function home(){
  const saved=store.get('room');
  const inputs=names.map((v,i)=>el('input',{id:'p'+i,placeholder:'ผู้เล่นคนที่ '+(i+1),maxlength:14,value:v,'aria-label':'ชื่อผู้เล่นคนที่ '+(i+1),oninput:e=>{names[i]=e.target.value}}));
  const start=()=>{const n=names.map((x,i)=>x.trim()||'ผู้เล่น '+(i+1));
-  mode='local';msg='';shown=null;S=local=deal({players:n.map((name,i)=>({id:'p'+i,name}))});store.set('local',S);render()};
+  mode='local';msg='';shown=null;S=local=deal({opts,players:n.map((name,i)=>({id:'p'+i,name}))});store.set('local',S);render()};
  return [el('h1',{},'ไพ่สีซ่า'),el('p',{class:'mute'},'ลงไพ่ให้ตรงสีหรือตัวเลข หมดมือก่อนชนะ'),
   el('section',{class:'box'},el('h2',{},'เล่นออนไลน์ คนละเครื่อง'),
    !online&&el('p',{class:'mute'},'โหมดออนไลน์ใช้ได้เมื่อเอาไฟล์ index.html ไปขึ้นเว็บแล้วเปิดจากลิงก์นั้น'),
@@ -191,6 +208,7 @@ function home(){
   el('section',{class:'box'},el('h2',{},'เล่นเลย เครื่องเดียว'),el('p',{class:'mute'},'นั่งด้วยกัน ส่งเครื่องต่อกัน ไม่ใส่ชื่อก็เริ่มได้'),
    el('div',{class:'names'},...inputs),
    el('div',{class:'row'},names.length<8&&btn('+ เพิ่มเพื่อน',()=>{names.push('');render()},{class:'ghost'}),names.length>2&&btn('ลบคนสุดท้าย',()=>{names.pop();render()},{class:'ghost'})),
+   extras(opts,true,o=>{opts=o;store.set('opts',o);render()}),
    btn('เริ่มเล่น '+names.length+' คน',start),
    local&&local.phase==='play'&&btn('เล่นเกมค้างต่อ',()=>{mode='local';S=local;shown=null;render()},{class:'ghost'})),
   help()]}
@@ -204,37 +222,78 @@ function game(){
     if(navigator.share)navigator.share({title:'ไพ่สีซ่า',url}).catch(()=>{});else if(navigator.clipboard)navigator.clipboard.writeText(url).then(()=>{b.textContent='คัดลอกลิงก์แล้ว'},no);else no()}),
    el('p',{},'ออนอยู่ '+S.players.filter(p=>p.on).length+' คน'),
    el('div',{class:'box'},...S.players.map(p=>el('p',{},(p.on?'🟢 ':'⚪ ')+p.name+(p.id===me?' (คุณ)':'')))),
-   help(),host?btn('เริ่มแจกไพ่',()=>{S.players=S.players.filter(isOn);if(S.players.length<2)return send();redeal()},{disabled:S.players.filter(p=>p.on).length<2}):el('p',{},'รอเจ้าของห้องเริ่มเกม'),exit]}
+   extras(S.opts||{},isHost,o=>{S.opts=opts=o;store.set('opts',o);send()}),help(),host?btn('เริ่มแจกไพ่',()=>{S.players=S.players.filter(isOn);if(S.players.length<2)return send();redeal()},{disabled:S.players.filter(p=>p.on).length<2}):el('p',{},'รอเจ้าของห้องเริ่มเกม'),exit]}
  if(S.phase==='over'){return [el('div',{class:'box big'},el('h2',{},S.winner+' ชนะ!')),
-   (mode==='local'||S.host===me)?btn('เล่นอีกรอบ',redeal):el('p',{},'รอเจ้าของห้องเริ่มรอบใหม่'),exit]}
+   btn('เล่นอีกครั้ง',()=>mode==='local'?redeal():act({a:'again'})),mode==='online'&&el('p',{class:'mute center'},'ห้องเดิม รหัส '+code+' ใครกดก็เริ่มรอบใหม่ได้'),exit]}
  const pid=mode==='local'?cur(S).id:me;
  if(mode==='local'&&shown!==pid)return [el('div',{class:'box big'},el('p',{class:'mute'},S.log),el('h2',{},'ส่งเครื่องให้ '+cur(S).name),btn('ดูไพ่ของฉัน',()=>{shown=pid;render()})),exit];
  const mine=cur(S).id===pid,hand=[...(S.hands[pid]||[])].sort();
  const at=S.players.findIndex(p=>p.id===pid),others=[...S.players.slice(at+1),...S.players.slice(0,at)];
- out.push(el('div',{class:'foes'},...others.map(p=>{const n=S.hands[p.id].length;return el('div',{class:'foe'+(p.id===cur(S).id?' on':'')},
+ out.push(el('div',{class:'foes'},...others.map(p=>{const n=S.hands[p.id].length;return el('div',{'data-p':p.id,class:'foe'+(p.id===cur(S).id?' on':'')},
   el('div',{class:'fan','aria-hidden':'true'},...Array.from({length:Math.min(n,6)},()=>el('i'))),el('div',{class:'name'},(mode==='online'?(p.on?'🟢 ':'⚪ '):'')+p.name),
   el('div',{class:'who'},el('span',{class:'av'},Array.from(p.name)[0]||'?'),el('span',{class:'count','aria-label':n+' ใบ'},String(n))))})));
  const arrow=()=>el('div',{class:'arrow','aria-label':S.dir===1?'ทิศตามเข็ม':'ทิศทวนเข็ม'},S.dir===1?'↻':'↺');
  out.push(el('div',{class:'mid'},arrow(),el('div',{class:'table'},
-   el('button',{type:'button',class:'card back','aria-label':'จั่วไพ่',disabled:!mine||!!S.drawn,onclick:()=>act({a:'draw'})},'จั่ว'),cardEl(last(S))),arrow(),
+   el('button',{type:'button',class:'card back','aria-label':'จั่วไพ่',disabled:!mine||!!S.drawn,onclick:e=>mode==='local'?throwCard(e.currentTarget,{a:'draw'}):act({a:'draw'})},'จั่ว'),cardEl(last(S))),arrow(),
   el('p',{'aria-live':'polite'},'สี'+COL[S.color][0]+' '+COL[S.color][1]),el('p',{class:'mute center'},S.log),el('p',{class:'mute center'},hint(mine,hand))));
  if(S.uno&&S.uno!==pid)out.push(btn('จับ! ลืมบอกเหลือใบเดียว',()=>act({a:'caught'})));
- if(wild)out.push(el('div',{class:'box'},el('p',{},'เลือกสี'),el('div',{class:'row pick'},...Object.keys(COL).map(k=>btn(COL[k][1]+' '+COL[k][0],()=>{const c=wild,u=said;act({a:'play',card:c,color:k,call:u})},{style:'background:var(--'+k+')'+(k==='y'?';color:var(--w)':'')}))),btn('ยกเลิก',()=>{wild=null;render()},{class:'ghost'})));
+ if(wild)out.push(el('div',{class:'box'},el('p',{},'เลือกสี'),el('div',{class:'row pick'},...Object.keys(COL).map(k=>btn(COL[k][1]+' '+COL[k][0],()=>{const c=wild,n=find(c);if(n)throwCard(n,{a:'play',card:c,color:k,call:said})},{style:'background:var(--'+k+')'+(k==='y'?';color:var(--w)':'')}))),btn('ยกเลิก',()=>{wild=null;render()},{class:'ghost'})));
  const row=el('div',{class:'row'});
  if(mine&&hand.length===2)row.append(btn(said?'✓ เหลือใบเดียว!':'บอก "เหลือใบเดียว!"',()=>{said=!said;render()}));
  if(mine&&S.drawn)row.append(btn('เก็บไว้ จบตา',()=>act({a:'pass'}),{class:'ghost'}));
  const fit=hand.length>1?Math.max(-44,Math.min(6,(Math.min(innerWidth,460)-44-hand.length*72)/(hand.length-1))):0;
- out.push(row,el('div',{class:'hand'},...hand.map(c=>cardEl(c,()=>{if(c[0]==='w'){wild=c;return render()}const u=said;act({a:'play',card:c,color:null,call:u})},!mine||!can(S,c)||(!!S.drawn&&S.drawn!==c)))));
+ out.push(row,el('div',{class:'hand'},...hand.map(c=>cardEl(c,()=>{if(moving)return;if(c[0]==='w'){wild=c;return render()}throwCard(find(c),{a:'play',card:c,color:null,call:said})},!mine||!can(S,c)||(!!S.drawn&&S.drawn!==c)))));
  [...out[out.length-1].children].slice(1).forEach(c=>c.style.marginLeft=fit+'px');
  out.push(el('div',{class:'turn'+(mine?' mine':'')},mine?(mode==='local'?'ตาของ '+cur(S).name:'ตาคุณ'):'ตาของ '+cur(S).name));
  const foot=el('div',{class:'row'},exit);
  if(mode==='online'&&isHost&&!mine)foot.append(btn('ข้ามคนที่หายไป',()=>{S.drawn=null;S.log='ข้ามตา '+cur(S).name;step(S,1);send()},{class:'ghost'}));
  out.push(help(),foot);return out}
 
+let prev=null,moving=false;
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const air=new Set();
+const find=k=>k==='pile'?app.querySelector('.table .card:not(.back)'):app.querySelector('.hand [data-c="'+k+'"]');
+const back=()=>el('div',{class:'card back'},'✦');
+/* a card that lifts, glides along an arc and settles */
+function float(node,from,to,delay,done){
+ if(calm){done&&done();return}
+ node.classList.add('flyer');node.setAttribute('aria-hidden','true');
+ Object.assign(node.style,{left:from.left+'px',top:from.top+'px',width:'72px',height:'108px',margin:'0'});
+ document.body.append(node);
+ const a=(from.width||72)/72,b=(to.width||72)/72,dx=to.left-from.left,dy=to.top-from.top;
+ node.animate([{transform:`translate(0,0) scale(${a}) rotate(0deg)`},
+  {transform:`translate(${dx*.5}px,${dy*.5-60}px) scale(${(a+b)/2*1.18}) rotate(-9deg)`,offset:.5},
+  {transform:`translate(${dx}px,${dy}px) scale(${b}) rotate(0deg)`}],{duration:850,delay,easing:'cubic-bezier(.4,0,.2,1)',fill:'both'}).onfinish=()=>{node.remove();done&&done()}}
+function arrive(key,node,from,delay){const t=find(key);if(!t||calm)return;air.add(key);t.style.visibility='hidden';
+ float(node,from,t.getBoundingClientRect(),delay,()=>{air.delete(key);const n=find(key);if(n)n.style.visibility=''})}
+/* my own move: let the card travel first, then apply it */
+function throwCard(node,m){if(moving)return;if(calm)return act(m);
+ const to=(m.a==='play'?app.querySelector('.table .card:not(.back)'):app.querySelector('.hand')).getBoundingClientRect();
+ const from=node.getBoundingClientRect(),g=m.a==='play'?node.cloneNode(true):back();
+ moving=true;if(m.a==='play'){node.style.visibility='hidden';g.disabled=false;g.style.transform=''}
+ float(g,from,m.a==='play'?to:{left:to.left+to.width/2-36,top:to.top,width:72},0,()=>{moving=false;if(m.a==='play'&&prev)prev.mine=m.card;act(m)})}
+function animate(){
+ if(!mode||!S||S.phase!=='play'){prev=null;return}
+ const deck=app.querySelector('.table .back'),pile=app.querySelector('.table .card:not(.back)');if(!deck)return;
+ for(const k of air){const n=find(k);if(n)n.style.visibility='hidden'}
+ const pid=mode==='local'?cur(S).id:me,d=deck.getBoundingClientRect(),hand=[...app.querySelectorAll('.hand .card')];
+ const now={pid,top:last(S),n:Object.fromEntries(S.players.map(p=>[p.id,S.hands[p.id].length])),ids:hand.map(c=>c.dataset.c)};
+ const old=prev;prev=now;if(calm)return;
+ if(!old||old.pid!==pid){hand.forEach((c,i)=>arrive(c.dataset.c,back(),d,i*160));return}
+ hand.filter(c=>!old.ids.includes(c.dataset.c)).forEach((c,i)=>arrive(c.dataset.c,back(),d,i*160));
+ const foe=id=>[...app.querySelectorAll('.foe')].find(f=>f.dataset.p===id);
+ for(const id in now.n){const f=foe(id),more=now.n[id]-old.n[id];if(!f)continue;const r=f.getBoundingClientRect();
+  for(let i=0;i<Math.min(more,10);i++)float(back(),d,{left:r.left+r.width/2-14,top:r.top,width:28},i*160)}
+ if(old.top!==now.top){
+  if(old.mine!==now.top){const who=Object.keys(now.n).find(id=>id!==pid&&now.n[id]<old.n[id]),f=who&&foe(who),r=(f||deck).getBoundingClientRect();
+   const g=pile.cloneNode(true);g.style.visibility='';arrive('pile',g,{left:r.left+r.width/2-20,top:r.top,width:40},0)}
+  const v=now.top[1];if(!/\d/.test(v)){const b=el('div',{class:'boom','aria-hidden':'true'},SYM[v]);document.body.append(b);
+   b.animate([{transform:'scale(.3)',opacity:0},{transform:'scale(1.2)',opacity:1,offset:.25},{transform:'scale(1)',opacity:1,offset:.75},{transform:'scale(1.4)',opacity:0}],{duration:1600,delay:600,fill:'both'}).onfinish=()=>b.remove()}}}
 function render(){
  const a=document.activeElement,id=a&&a.tagName==='INPUT'?a.id:null,val=id?a.value:null;
  app.className=mode&&S&&S.phase==='play'?'play':'';
  app.replaceChildren(...(mode?game():home()).filter(Boolean));
+ animate();
  if(msg)app.prepend(el('p',{class:'box',role:'alert'},msg));
  if(id){const n=document.getElementById(id);if(n){n.value=val;n.focus()}}}
 render();
