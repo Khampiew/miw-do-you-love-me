@@ -65,8 +65,24 @@ button.card.back:disabled{filter:none}
 .boom{position:fixed;left:0;right:0;top:35%;text-align:center;font:600 96px Mitr,system-ui,sans-serif;text-shadow:0 4px 20px #000;pointer-events:none;z-index:30}
 .flyer{position:fixed;transform-origin:0 0;pointer-events:none;z-index:40;box-shadow:0 14px 28px #0009}
 button.card.flyer:disabled{filter:none}
+
+body.playing{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;min-height:0}
+main.play{height:100vh;height:100dvh;min-height:0;overflow:hidden;gap:4px;padding-block:8px}
+main.play>*{flex:none}
+main.play>.mid{flex:1 1 0;min-height:0;overflow:hidden;gap:2px}
+main.play .foes{padding:0 48px;flex-wrap:nowrap}
+main.play .hand{overflow-y:hidden;touch-action:pan-x;padding-top:12px}
+main.play>.hint,main.play>.box{position:fixed;left:16px;right:16px;top:30%;max-width:428px;margin:0 auto;z-index:15}
+main.play .table .card{width:88px;height:128px}
+main.play .arrow{font-size:34px}
+main.play .mid p{font-size:13px;line-height:1.35}
+main.play>.row{justify-content:center}
+@media (max-height:640px){main.play .fan{display:none}main.play .arrow{display:none}main.play .table .card{width:66px;height:96px}main.play .table .card .face{font-size:24px;right:10px;bottom:22px}main.play .hand .card{height:92px}}
+#corner{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);left:8px;z-index:50;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.arrowbtn{width:44px;height:44px;padding:0;border-radius:50%;font-size:22px}
 </style>
 <main id="app"></main>
+<div id="corner"></div>
 <script>
 const COL={r:['แดง','●'],y:['เหลือง','▲'],g:['เขียว','■'],b:['น้ำเงิน','★']};
 const SYM={S:'⊘',R:'⇄',D:'+2',W:'◎',F:'+4',K:'💀',T:'+10',A:'💣',X:'🔀'};
@@ -177,7 +193,7 @@ function cardEl(c,onclick,off){const k=c[0],v=c[1],sym=SYM[v]||v;
 let names=local?local.players.map(p=>p.name):['',''],helpOpen=false;
 function help(){const li=t=>el('li',{},t);
  const d=el('details',{class:'box'},el('summary',{},'วิธีเล่น'),
-  el('ol',{},li('ทุกคนได้ไพ่ 7 ใบ ใครหมดมือก่อนชนะ'),li('ถึงตาคุณ แตะไพ่ที่มีกรอบเหลือง คือไพ่ที่สีหรือเลขตรงกับกองกลาง'),li('ไม่มีไพ่ลง ให้แตะ "จั่ว" ถ้าใบที่จั่วได้ลงได้ จะลงเลยหรือเก็บไว้ก็ได้'),li('ก่อนลงใบรองสุดท้าย กด "บอก เหลือใบเดียว!" ถ้าลืมแล้วโดนจับ ต้องจั่ว 2 ใบ')),
+  el('ol',{},li('ทุกคนได้ไพ่ 7 ใบ ใครหมดมือก่อนชนะ'),li('ถึงตาคุณ แตะไพ่ที่สว่างและยกขึ้น คือไพ่ที่สีหรือเลขตรงกับกองกลาง'),li('ไม่มีไพ่ลง ให้แตะ "จั่ว" ถ้าใบที่จั่วได้ลงได้ จะลงเลยหรือเก็บไว้ก็ได้'),li('ก่อนลงใบรองสุดท้าย กด "บอก เหลือใบเดียว!" ถ้าลืมแล้วโดนจับ ต้องจั่ว 2 ใบ')),
   el('ul',{},li('⊘ ข้ามคนถัดไป'),li('⇄ กลับทิศ (เล่น 2 คนคือข้ามอีกฝ่าย)'),li('+2 คนถัดไปจั่ว 2 ใบ และเสียตา'),li('◎ เลือกสีใหม่'),li('+4 เลือกสีใหม่ คนถัดไปจั่ว 4 ใบ และเสียตา'),...Object.values(EXTRA).map(x=>li(x[0]+' (ไพ่เสริม) '+x[1]))));
  d.open=helpOpen;d.ontoggle=()=>{helpOpen=d.open};return d}
 let opts=store.get('opts')||{};
@@ -187,7 +203,7 @@ function hint(mine,hand){if(!mine)return 'รอเพื่อนเล่น';
  if(S.drawn)return 'ใบที่จั่วมาลงได้ แตะเพื่อลง หรือกด "เก็บไว้ จบตา"';
  if(!hand.some(c=>can(S,c)))return 'ไม่มีไพ่ที่ลงได้ แตะกองไพ่ "จั่ว"';
  if(hand.length===2&&!said)return 'กด "บอก เหลือใบเดียว!" ก่อน แล้วค่อยลงไพ่';
- return 'แตะไพ่ที่มีกรอบเหลืองเพื่อลง'}
+ return 'แตะไพ่ที่สว่างและยกขึ้นเพื่อลง'}
 function home(){
  const name=el('input',{id:'name',placeholder:'ชื่อของคุณ',maxlength:14,value:myName,'aria-label':'ชื่อของคุณ',oninput:e=>{myName=e.target.value.trim();store.set('name',myName)}});
  const invite=(location.hash.match(/^#(\d{4})$/)||[])[1]||'';
@@ -211,7 +227,7 @@ function home(){
    extras(opts,true,o=>{opts=o;store.set('opts',o);render()}),
    btn('เริ่มเล่น '+names.length+' คน',start),
    local&&local.phase==='play'&&btn('เล่นเกมค้างต่อ',()=>{mode='local';S=local;shown=null;render()},{class:'ghost'})),
-  help()]}
+  help(),el('p',{class:'mute center'},'รุ่น 10')]}
 
 function game(){
  const out=[];const exit=btn('ออก',leave,{class:'ghost'});
@@ -245,25 +261,29 @@ function game(){
  out.push(row,el('div',{class:'hand'},...hand.map(c=>cardEl(c,()=>{if(moving)return;if(c[0]==='w'){wild=c;return render()}throwCard(find(c),{a:'play',card:c,color:null,call:said})},!mine||!can(S,c)||(!!S.drawn&&S.drawn!==c)))));
  [...out[out.length-1].children].slice(1).forEach(c=>c.style.marginLeft=fit+'px');
  out.push(el('div',{class:'turn'+(mine?' mine':'')},mine?(mode==='local'?'ตาของ '+cur(S).name:'ตาคุณ'):'ตาของ '+cur(S).name));
- const foot=el('div',{class:'row'},exit);
- if(mode==='online'&&isHost&&!mine)foot.append(btn('ข้ามคนที่หายไป',()=>{S.drawn=null;S.log='ข้ามตา '+cur(S).name;step(S,1);send()},{class:'ghost'}));
- out.push(help(),foot);return out}
+ if(mode==='online'&&isHost&&!mine&&!cur(S).on)row.append(btn('ข้ามคนที่หลุด',()=>{S.drawn=null;S.log='ข้ามตา '+cur(S).name;step(S,1);send()},{class:'ghost'}));
+ return out}
 
-let prev=null,moving=false;
-const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let prev=null,moving=false,menu=false;
+function corner(on){const c=document.getElementById('corner');document.body.classList.toggle('playing',on);
+ if(!on){menu=false;return c.replaceChildren()}
+ c.replaceChildren(btn('←',()=>{menu=!menu;corner(true)},{class:'ghost arrowbtn','aria-label':'เมนู','aria-expanded':String(menu)}),
+  ...(menu?[btn('ออกจากเกม',()=>{menu=false;leave()}),btn(soundOn?'🔊 เสียง: เปิด':'🔇 เสียง: ปิด',()=>{setSound(!soundOn);corner(true)},{class:'ghost'})]:[]))}
+const calm=false;
 const air=new Set();
 const find=k=>k==='pile'?app.querySelector('.table .card:not(.back)'):app.querySelector('.hand [data-c="'+k+'"]');
 const back=()=>el('div',{class:'card back'},'✦');
 /* a card that lifts, glides along an arc and settles */
 function float(node,from,to,delay,done){
  if(calm){done&&done();return}
+ setTimeout(()=>sfx('swish'),delay);setTimeout(()=>sfx('snap'),delay+600);
  node.classList.add('flyer');node.setAttribute('aria-hidden','true');
  Object.assign(node.style,{left:from.left+'px',top:from.top+'px',width:'72px',height:'108px',margin:'0'});
  document.body.append(node);
  const a=(from.width||72)/72,b=(to.width||72)/72,dx=to.left-from.left,dy=to.top-from.top;
  node.animate([{transform:`translate(0,0) scale(${a}) rotate(0deg)`},
   {transform:`translate(${dx*.5}px,${dy*.5-60}px) scale(${(a+b)/2*1.18}) rotate(-9deg)`,offset:.5},
-  {transform:`translate(${dx}px,${dy}px) scale(${b}) rotate(0deg)`}],{duration:850,delay,easing:'cubic-bezier(.4,0,.2,1)',fill:'both'}).onfinish=()=>{node.remove();done&&done()}}
+  {transform:`translate(${dx}px,${dy}px) scale(${b}) rotate(0deg)`}],{duration:650,delay,easing:'cubic-bezier(.4,0,.2,1)',fill:'both'}).onfinish=()=>{node.remove();done&&done()}}
 function arrive(key,node,from,delay){const t=find(key);if(!t||calm)return;air.add(key);t.style.visibility='hidden';
  float(node,from,t.getBoundingClientRect(),delay,()=>{air.delete(key);const n=find(key);if(n)n.style.visibility=''})}
 /* my own move: let the card travel first, then apply it */
@@ -279,23 +299,63 @@ function animate(){
  const pid=mode==='local'?cur(S).id:me,d=deck.getBoundingClientRect(),hand=[...app.querySelectorAll('.hand .card')];
  const now={pid,top:last(S),n:Object.fromEntries(S.players.map(p=>[p.id,S.hands[p.id].length])),ids:hand.map(c=>c.dataset.c)};
  const old=prev;prev=now;if(calm)return;
- if(!old||old.pid!==pid){hand.forEach((c,i)=>arrive(c.dataset.c,back(),d,i*160));return}
- hand.filter(c=>!old.ids.includes(c.dataset.c)).forEach((c,i)=>arrive(c.dataset.c,back(),d,i*160));
+ if(!old||old.pid!==pid){hand.forEach((c,i)=>arrive(c.dataset.c,back(),d,i*90));return}
+ hand.filter(c=>!old.ids.includes(c.dataset.c)).forEach((c,i)=>arrive(c.dataset.c,back(),d,i*90));
  const foe=id=>[...app.querySelectorAll('.foe')].find(f=>f.dataset.p===id);
  for(const id in now.n){const f=foe(id),more=now.n[id]-old.n[id];if(!f)continue;const r=f.getBoundingClientRect();
-  for(let i=0;i<Math.min(more,10);i++)float(back(),d,{left:r.left+r.width/2-14,top:r.top,width:28},i*160)}
+  for(let i=0;i<Math.min(more,10);i++)float(back(),d,{left:r.left+r.width/2-14,top:r.top,width:28},i*90)}
  if(old.top!==now.top){
   if(old.mine!==now.top){const who=Object.keys(now.n).find(id=>id!==pid&&now.n[id]<old.n[id]),f=who&&foe(who),r=(f||deck).getBoundingClientRect();
    const g=pile.cloneNode(true);g.style.visibility='';arrive('pile',g,{left:r.left+r.width/2-20,top:r.top,width:40},0)}
   const v=now.top[1];if(!/\d/.test(v)){const b=el('div',{class:'boom','aria-hidden':'true'},SYM[v]);document.body.append(b);
-   b.animate([{transform:'scale(.3)',opacity:0},{transform:'scale(1.2)',opacity:1,offset:.25},{transform:'scale(1)',opacity:1,offset:.75},{transform:'scale(1.4)',opacity:0}],{duration:1600,delay:600,fill:'both'}).onfinish=()=>b.remove()}}}
+   b.animate([{transform:'scale(.3)',opacity:0},{transform:'scale(1.2)',opacity:1,offset:.25},{transform:'scale(1)',opacity:1,offset:.75},{transform:'scale(1.4)',opacity:0}],{duration:1200,delay:350,fill:'both'}).onfinish=()=>b.remove()}}}
 function render(){
  const a=document.activeElement,id=a&&a.tagName==='INPUT'?a.id:null,val=id?a.value:null;
- app.className=mode&&S&&S.phase==='play'?'play':'';
+ const playing=!!(mode&&S&&S.phase==='play'&&!(mode==='local'&&shown!==cur(S).id));
+ app.className=playing?'play':'';
  app.replaceChildren(...(mode?game():home()).filter(Boolean));
+ corner(playing);
  animate();
  if(msg)app.prepend(el('p',{class:'box',role:'alert'},msg));
  if(id){const n=document.getElementById(id);if(n){n.value=val;n.focus()}}}
 render();
+
+/* lounge loop made in the browser: no audio files, no borrowed tune */
+let ac=null,out=null,timer=null,at=0,bar=0;
+const hz=m=>440*Math.pow(2,(m-69)/12);
+const BARS=[[38,[53,57,60,64]],[43,[53,57,59,64]],[36,[52,55,59,62]],[45,[52,55,58,61]]];
+function note(m,t,len,vol,type){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=hz(m);
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.03);g.gain.exponentialRampToValueAtTime(.001,t+len);
+ o.connect(g).connect(out);o.start(t);o.stop(t+len+.05)}
+function brush(t,vol){const n=ac.createBuffer(1,ac.sampleRate*.12,ac.sampleRate),d=n.getChannelData(0);
+ for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length);
+ const src=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();src.buffer=n;f.type='highpass';f.frequency.value=5000;g.gain.value=vol;
+ src.connect(f).connect(g).connect(out);src.start(t)}
+function schedule(){const beat=60/76;
+ if(at<ac.currentTime)at=ac.currentTime+.1;
+ while(at<ac.currentTime+1.5){const [root,chord]=BARS[bar%4];
+  for(const m of chord){note(m,at,beat*2.2,.05,'sine');note(m,at+beat*2.66,beat*1.2,.03,'sine')}
+  [0,7,12,7].forEach((up,i)=>note(root+up,at+beat*i,beat*.9,.12,'triangle'));
+  for(let i=0;i<4;i++){brush(at+beat*i,i%2?.06:.025);brush(at+beat*(i+.66),.015)}
+  if(bar%8>=4)note(chord[(bar*3)%4]+12,at+beat*1.66,beat*1.6,.04,'sine');
+  at+=beat*4;bar++}}
+let soundOn=store.get('sound')!==false,noise=null;
+function audio(){
+ if(!soundOn)return;
+ if(!ac){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
+  try{navigator.audioSession.type='playback'}catch(e){}
+  ac=new C();const comp=ac.createDynamicsCompressor();comp.connect(ac.destination);out=ac.createGain();out.gain.value=1.8;out.connect(comp);
+  noise=ac.createBuffer(1,ac.sampleRate*.3,ac.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  at=0;bar=0}
+ if(ac.state!=='running')ac.resume();
+ if(!timer){schedule();timer=setInterval(schedule,500)}}
+function sfx(kind){if(!ac||!soundOn)return;const t=ac.currentTime,land=kind==='snap',len=land?.09:.22;
+ const src=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();src.buffer=noise;f.type='lowpass';f.Q.value=.3;
+ f.frequency.setValueAtTime(land?700:500,t);if(!land)f.frequency.linearRampToValueAtTime(1400,t+len);
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(land?.22:.1,t+(land?.012:len*.5));g.gain.exponentialRampToValueAtTime(.001,t+len);
+ src.connect(f).connect(g).connect(out);src.start(t,0,len)}
+function setSound(v){soundOn=v;store.set('sound',v);if(v)return audio();clearInterval(timer);timer=null;if(ac)ac.close();ac=null}
+/* browsers only allow sound after a touch */
+for(const ev of ['pointerdown','touchend','click'])addEventListener(ev,audio,true);
 </script>
 </body></html>
